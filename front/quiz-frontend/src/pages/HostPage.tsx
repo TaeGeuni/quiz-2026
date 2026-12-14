@@ -20,7 +20,6 @@ export default function HostPage() {
         sound.toggleBGM(next);
     };
 
-    // 문제가 시작되면 타이머 초기화
     useEffect(() => {
         if (phase === 'QUESTION' && question) {
             setTimeLeft(question.timeLimit);
@@ -35,7 +34,6 @@ export default function HostPage() {
         }
     }, [phase, question?.id]);
 
-    // 카운트다운 및 자동 마감
     useEffect(() => {
         if (phase !== 'QUESTION') return;
         if (timeLeft <= 0) {
@@ -60,10 +58,10 @@ export default function HostPage() {
             <header className="flex justify-between items-center pb-4 border-b border-slate-800">
                 <div className="flex items-center gap-3">
                     <span className="text-2xl font-black bg-gradient-to-r from-amber-400 to-pink-500 bg-clip-text text-transparent">
-                        🎉 2026 송년회 밸런스 퀴즈
+                        🎉 2026 忘年会 バランスゲーム
                     </span>
                     <span className="px-3 py-1 bg-slate-800 rounded-full text-sm flex items-center gap-1.5">
-                        <Users className="w-4 h-4 text-emerald-400" /> {players.length}명 접속 중
+                        <Users className="w-4 h-4 text-emerald-400" /> {players.length}名 参加中
                     </span>
                 </div>
                 <div className="flex gap-2">
@@ -71,7 +69,7 @@ export default function HostPage() {
                         onClick={() => send({ type: 'RESET_GAME' })}
                         className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center gap-1.5 text-sm cursor-pointer"
                     >
-                        <RotateCcw className="w-4 h-4" /> 초기화
+                        <RotateCcw className="w-4 h-4" /> リセット
                     </button>
                     <button
                         onClick={toggleBgm}
@@ -87,16 +85,16 @@ export default function HostPage() {
                 {phase === 'LOBBY' && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-10 w-full items-center">
                         <div className="bg-white text-slate-900 p-8 rounded-3xl flex flex-col items-center shadow-2xl">
-                            <p className="text-lg font-bold mb-4">📱 휴대폰으로 QR코드를 스캔하세요!</p>
+                            <p className="text-lg font-bold mb-4">📱 スマホでQRコードをスキャン！</p>
                             <QRCodeSVG value={joinUrl} size={240} />
                             <p className="mt-4 text-sm text-slate-500 font-mono">{joinUrl}</p>
                         </div>
 
                         <div className="flex flex-col gap-6">
                             <div>
-                                <h2 className="text-2xl font-bold mb-4">입장한 참가자 ({players.length}명)</h2>
+                                <h2 className="text-2xl font-bold mb-4">参加メンバー ({players.length}名)</h2>
                                 {players.length === 0 ? (
-                                    <p className="text-slate-400">QR코드로 참가자들이 입장하면 여기에 표시됩니다...</p>
+                                    <p className="text-slate-400">QRコードから参加すると、ここに表示されます...</p>
                                 ) : (
                                     <div className="flex flex-wrap gap-3">
                                         {players.map((p) => (
@@ -114,7 +112,7 @@ export default function HostPage() {
                                 onClick={() => send({ type: 'START_QUESTION', index: 0 })}
                                 className="w-full py-5 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 rounded-2xl text-2xl font-black flex items-center justify-center gap-3 shadow-lg cursor-pointer"
                             >
-                                <Play className="w-7 h-7 fill-current" /> 게임 시작하기
+                                <Play className="w-7 h-7 fill-current" /> ゲームスタート！
                             </button>
                         </div>
                     </div>
@@ -141,7 +139,7 @@ export default function HostPage() {
 
                 {phase === 'RESULT' && question && (
                     <div className="w-full space-y-8">
-                        <h2 className="text-3xl font-black text-center">결과 공개! 다수결 승리 쪽이 +100점 🎉</h2>
+                        <h2 className="text-3xl font-black text-center">結果発表！多数派に +100pt 🎉</h2>
                         <div className="w-full h-16 rounded-2xl overflow-hidden flex font-black text-2xl shadow-lg">
                             <div style={{ width: `${percentA}%` }} className="bg-rose-500 flex items-center justify-center transition-all duration-700">
                                 {percentA}%
@@ -154,7 +152,7 @@ export default function HostPage() {
                         <div className="grid grid-cols-2 gap-6">
                             <div className="bg-slate-900 border border-rose-500/50 rounded-3xl p-6">
                                 <h3 className="text-xl font-bold text-rose-400 mb-4">
-                                    A. {question.optionA} ({aVoters.length}명)
+                                    A. {question.optionA} ({aVoters.length}名)
                                 </h3>
                                 <div className="flex flex-wrap gap-2">
                                     {aVoters.map((name, i) => (
@@ -167,7 +165,7 @@ export default function HostPage() {
 
                             <div className="bg-slate-900 border border-sky-500/50 rounded-3xl p-6">
                                 <h3 className="text-xl font-bold text-sky-400 mb-4">
-                                    B. {question.optionB} ({bVoters.length}명)
+                                    B. {question.optionB} ({bVoters.length}名)
                                 </h3>
                                 <div className="flex flex-wrap gap-2">
                                     {bVoters.map((name, i) => (
@@ -188,7 +186,7 @@ export default function HostPage() {
                                 }
                                 className="px-10 py-4 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-2xl text-xl font-black flex items-center gap-2 cursor-pointer"
                             >
-                                {questionIndex + 1 < totalQuestions ? '다음 문제로' : '최종 순위 보기'}
+                                {questionIndex + 1 < totalQuestions ? '次の問題へ' : '最終結果を見る'}
                                 <ArrowRight className="w-6 h-6" />
                             </button>
                         </div>
@@ -198,7 +196,7 @@ export default function HostPage() {
                 {phase === 'FINAL' && (
                     <div className="w-full max-w-2xl space-y-6 text-center">
                         <Trophy className="w-20 h-20 text-amber-400 mx-auto" />
-                        <h1 className="text-4xl font-black">🏆 최종 순위표</h1>
+                        <h1 className="text-4xl font-black">🏆 最終ランキング</h1>
                         <div className="space-y-3">
                             {players.map((p, idx) => (
                                 <div
@@ -209,7 +207,7 @@ export default function HostPage() {
                                         }`}
                                 >
                                     <div className="flex items-center gap-4">
-                                        <span className="w-8 text-2xl font-black text-amber-400">{idx + 1}위</span>
+                                        <span className="w-8 text-2xl font-black text-amber-400">{idx + 1}位</span>
                                         <span>{p.avatar} {p.nickname}</span>
                                     </div>
                                     <span className="text-emerald-400">{p.score} pts</span>
