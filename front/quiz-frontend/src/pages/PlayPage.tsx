@@ -6,7 +6,7 @@ const AVATARS = ['🦊', '🐻', '🐰', '🦁', '🐼', '🐯', '🐶', '🐱']
 
 export default function PlayPage() {
     const { state, send } = useQuizSocket();
-    const { phase, players, question } = state;
+    const { phase, players, question, voteResult } = state;
 
     const [me, setMe] = useState<Player | null>(() => {
         const saved = localStorage.getItem('quiz_player');
@@ -137,13 +137,89 @@ export default function PlayPage() {
                         </div>
                     )}
 
-                    {phase === 'RESULT' && (
-                        <div className="flex-1 flex flex-col items-center justify-center text-center space-y-4">
-                            <div className="text-6xl">👀</div>
-                            <h2 className="text-2xl font-black">投票終了！</h2>
-                            <p className="text-slate-400">前のスクリーンで結果と投票者をチェック！</p>
-                        </div>
-                    )}
+                    {phase === 'RESULT' && question && (() => {
+                        const aVoters = voteResult?.optionAVoters || [];
+                        const bVoters = voteResult?.optionBVoters || [];
+                        const totalVotes = aVoters.length + bVoters.length || 1;
+                        const percentA = Math.round((aVoters.length / totalVotes) * 100);
+                        const percentB = 100 - percentA;
+
+                        const isWin =
+                            (selected === 'A' && aVoters.length >= bVoters.length) ||
+                            (selected === 'B' && bVoters.length >= aVoters.length);
+
+                        return (
+                            <div className="flex-1 flex flex-col space-y-4 overflow-y-auto pb-4">
+                                {/* 내 승패 결과 배너 */}
+                                <div
+                                    className={`p-4 rounded-2xl text-center border ${!selected
+                                            ? 'bg-slate-800/80 border-slate-700'
+                                            : isWin
+                                                ? 'bg-emerald-500/20 border-emerald-400'
+                                                : 'bg-rose-500/20 border-rose-400'
+                                        }`}
+                                >
+                                    <p className="text-2xl font-black">
+                                        {!selected ? '⏱️ 時間切れ！' : isWin ? '🎉 多数派！ +100pt' : '😢 少数派...'}
+                                    </p>
+                                    <p className="text-xs text-slate-300 mt-1">{question.title}</p>
+                                </div>
+
+                                {/* 비율 게이지 바 */}
+                                <div className="w-full h-11 rounded-xl overflow-hidden flex font-black text-base shadow">
+                                    <div
+                                        style={{ width: `${percentA}%` }}
+                                        className="bg-rose-500 flex items-center justify-center transition-all duration-700"
+                                    >
+                                        {percentA > 0 && `${percentA}%`}
+                                    </div>
+                                    <div
+                                        style={{ width: `${percentB}%` }}
+                                        className="bg-sky-500 flex items-center justify-center transition-all duration-700"
+                                    >
+                                        {percentB > 0 && `${percentB}%`}
+                                    </div>
+                                </div>
+
+                                {/* A / B 선택자 목록 */}
+                                <div className="space-y-3">
+                                    <div className="bg-slate-900 border border-rose-500/40 rounded-2xl p-4">
+                                        <p className="text-sm font-bold text-rose-400 mb-2">
+                                            A. {question.optionA} ({aVoters.length}名)
+                                        </p>
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {aVoters.length === 0 ? (
+                                                <span className="text-xs text-slate-500">なし</span>
+                                            ) : (
+                                                aVoters.map((name, i) => (
+                                                    <span key={i} className="px-2.5 py-1 bg-rose-500/20 text-rose-200 rounded-lg text-xs font-semibold">
+                                                        {name}
+                                                    </span>
+                                                ))
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-slate-900 border border-sky-500/40 rounded-2xl p-4">
+                                        <p className="text-sm font-bold text-sky-400 mb-2">
+                                            B. {question.optionB} ({bVoters.length}名)
+                                        </p>
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {bVoters.length === 0 ? (
+                                                <span className="text-xs text-slate-500">なし</span>
+                                            ) : (
+                                                bVoters.map((name, i) => (
+                                                    <span key={i} className="px-2.5 py-1 bg-sky-500/20 text-sky-200 rounded-lg text-xs font-semibold">
+                                                        {name}
+                                                    </span>
+                                                ))
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })()}
 
                     {phase === 'FINAL' && (
                         <div className="flex-1 flex flex-col space-y-4 overflow-y-auto">

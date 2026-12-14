@@ -20,10 +20,8 @@ export default function HostPage() {
         sound.toggleBGM(next);
     };
 
+    // 1. 결과/최종 화면 효과음 & 폭죽
     useEffect(() => {
-        if (phase === 'QUESTION' && question) {
-            setTimeLeft(question.timeLimit);
-        }
         if (phase === 'RESULT') {
             sound.playReveal();
             confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
@@ -32,20 +30,29 @@ export default function HostPage() {
             sound.playReveal();
             confetti({ particleCount: 180, spread: 100, origin: { y: 0.5 } });
         }
-    }, [phase, question?.id]);
+    }, [phase]);
 
+    // 2. 문제 타이머 (단일 useEffect로 통합)
     useEffect(() => {
-        if (phase !== 'QUESTION') return;
-        if (timeLeft <= 0) {
-            send({ type: 'FINISH_QUESTION' });
-            return;
-        }
-        const timer = setTimeout(() => {
-            sound.playTick(timeLeft <= 3);
-            setTimeLeft((prev) => prev - 1);
+        if (phase !== 'QUESTION' || !question) return;
+
+        let remaining = question.timeLimit;
+        setTimeLeft(remaining);
+
+        const interval = setInterval(() => {
+            remaining -= 1;
+            setTimeLeft(remaining);
+
+            if (remaining <= 0) {
+                clearInterval(interval);
+                send({ type: 'FINISH_QUESTION' });
+            } else {
+                sound.playTick(remaining <= 3);
+            }
         }, 1000);
-        return () => clearTimeout(timer);
-    }, [phase, timeLeft, send]);
+
+        return () => clearInterval(interval);
+    }, [phase, question?.id, send]);
 
     const aVoters = voteResult?.optionAVoters || [];
     const bVoters = voteResult?.optionBVoters || [];
@@ -202,8 +209,8 @@ export default function HostPage() {
                                 <div
                                     key={p.id}
                                     className={`flex items-center justify-between p-5 rounded-2xl text-xl font-bold ${idx === 0
-                                            ? 'bg-gradient-to-r from-amber-500/30 to-yellow-500/20 border-2 border-amber-400'
-                                            : 'bg-slate-900 border border-slate-800'
+                                        ? 'bg-gradient-to-r from-amber-500/30 to-yellow-500/20 border-2 border-amber-400'
+                                        : 'bg-slate-900 border border-slate-800'
                                         }`}
                                 >
                                     <div className="flex items-center gap-4">

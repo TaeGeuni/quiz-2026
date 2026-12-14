@@ -174,9 +174,7 @@ func (h *Hub) HandleMessage(msg ClientMessage) {
 		h.broadcastLocked()
 
 	case "RESET_GAME":
-		for _, p := range h.players {
-			p.Score = 0
-		}
+		h.players = make(map[string]*Player) // 기존 참가자 목록 전체 삭제
 		h.votes = make(map[string]string)
 		h.phase = "LOBBY"
 		h.qIndex = 0
