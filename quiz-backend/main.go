@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/http"
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/gin-gonic/gin"
@@ -13,10 +14,18 @@ import (
 
 type Question struct {
 	ID        int    `json:"id"`
+	Type      string `json:"type"` // "BALANCE" 또는 "ZOOM"
 	Title     string `json:"title"`
-	OptionA   string `json:"optionA"`
-	OptionB   string `json:"optionB"`
 	TimeLimit int    `json:"timeLimit"`
+	// BALANCE 전용
+	OptionA string `json:"optionA,omitempty"`
+	OptionB string `json:"optionB,omitempty"`
+	// ZOOM 전용
+	ImageURL      string   `json:"imageUrl,omitempty"`
+	ZoomScale     float64  `json:"zoomScale,omitempty"`     // 확대 배율 (예: 4.5)
+	ZoomOrigin    string   `json:"zoomOrigin,omitempty"`    // 확대 중심점 (예: "50% 50%", "30% 40%")
+	Answers       []string `json:"-"`                       // 채점용 복수 정답 (클라이언트에 숨김)
+	DisplayAnswer string   `json:"displayAnswer,omitempty"` // 결과 화면 표시용 정답
 }
 
 type Player struct {
@@ -26,54 +35,88 @@ type Player struct {
 	Score    int    `json:"score"`
 }
 
-type VoteResult struct {
-	OptionAVoters []string `json:"optionAVoters"`
-	OptionBVoters []string `json:"optionBVoters"`
+type RoundResult struct {
+	// BALANCE 결과
+	OptionAVoters []string `json:"optionAVoters,omitempty"`
+	OptionBVoters []string `json:"optionBVoters,omitempty"`
+	// ZOOM 결과
+	CorrectPlayers   []string `json:"correctPlayers,omitempty"`   // 정답자 닉네임 목록
+	CorrectPlayerIDs []string `json:"correctPlayerIds,omitempty"` // 본인 정답 여부 확인용 ID 목록
+	DisplayAnswer    string   `json:"displayAnswer,omitempty"`
 }
 
 type ClientMessage struct {
 	Type     string `json:"type"`
 	Index    int    `json:"index,omitempty"`
 	PlayerID string `json:"playerId,omitempty"`
-	Choice   string `json:"choice,omitempty"`
+	Choice   string `json:"choice,omitempty"` // BALANCE: "A"|"B", ZOOM: 입력한 텍스트
 }
 
 type StateSyncMessage struct {
-	Type           string      `json:"type"`
-	Phase          string      `json:"phase"`
-	Players        []Player    `json:"players"`
-	Question       *Question   `json:"question"`
-	QuestionIndex  int         `json:"questionIndex"`
-	TotalQuestions int         `json:"totalQuestions"`
-	VoteResult     *VoteResult `json:"voteResult"`
+	Type           string       `json:"type"`
+	Phase          string       `json:"phase"`
+	Players        []Player     `json:"players"`
+	Question       *Question    `json:"question"`
+	QuestionIndex  int          `json:"questionIndex"`
+	TotalQuestions int          `json:"totalQuestions"`
+	RoundResult    *RoundResult `json:"roundResult"`
 }
 
-// 송년회 밸런스 게임 문제 목록 (자유롭게 수정)
+// 忘年会クイズの問題リスト（BALANCE と ZOOM を自由に混ぜてOK）
 var defaultQuestions = []Question{
-	{ID: 1, Title: "一生どちらか一つの季節しか生きられないなら？", OptionA: "🔥 真夏（35℃）", OptionB: "❄️ 真冬（-15℃）", TimeLimit: 10},
-	{ID: 2, Title: "会社の福利厚生、どちらか一つ選ぶなら？", OptionA: "💰 年収10%アップ", OptionB: "🏖️ 週休3日制", TimeLimit: 10},
-	{ID: 3, Title: "忘年会の二次会、行くならどっち？", OptionA: "🎤 カラオケで盛り上がる", OptionB: "🍻 居酒屋でまったり飲む", TimeLimit: 10},
+	{
+		ID: 1, Type: "BALANCE",
+		Title:   "一生どちらか一つの季節しか生きられないなら？",
+		OptionA: "🔥 真夏（35℃）", OptionB: "❄️ 真冬（-15℃）",
+		TimeLimit: 10,
+	},
+	{
+		ID: 2, Type: "ZOOM",
+		Title:         "これは何でしょう？（日本語・韓国語・英語OK）",
+		ImageURL:      "/images/takoyaki.jpg",
+		ZoomScale:     4.5,
+		ZoomOrigin:    "50% 50%",
+		Answers:       []string{"たこ焼き", "たこやき", "タコヤキ", "타코야끼", "타코야키", "takoyaki"},
+		DisplayAnswer: "たこ焼き (타코야끼 / Takoyaki)",
+		TimeLimit:     20,
+	},
+	{
+		ID: 3, Type: "BALANCE",
+		Title:   "会社の福利厚生、どちらか一つ選ぶなら？",
+		OptionA: "💰 年収10%アップ", OptionB: "🏖️ 週休3日制",
+		TimeLimit: 10,
+	},
+	{
+		ID: 4, Type: "ZOOM",
+		Title:         "この動物は何でしょう？",
+		ImageURL:      "/images/cat.jpg",
+		ZoomScale:     5.0,
+		ZoomOrigin:    "40% 35%",
+		Answers:       []string{"猫", "ねこ", "ネコ", "고양이", "cat"},
+		DisplayAnswer: "猫 (고양이 / Cat)",
+		TimeLimit:     20,
+	},
 }
 
 type Hub struct {
-	mu         sync.Mutex
-	clients    map[*websocket.Conn]bool
-	players    map[string]*Player
-	votes      map[string]string // 현재 라운드: playerID -> "A" | "B"
-	phase      string            // LOBBY, QUESTION, RESULT, FINAL
-	qIndex     int
-	questions  []Question
-	lastResult *VoteResult
+	mu          sync.Mutex
+	clients     map[*websocket.Conn]bool
+	players     map[string]*Player
+	submissions map[string]string // 현재 라운드 제출값 (playerID -> "A"|"B" 또는 텍스트)
+	phase       string            // LOBBY, QUESTION, RESULT, FINAL
+	qIndex      int
+	questions   []Question
+	lastResult  *RoundResult
 }
 
 func NewHub() *Hub {
 	return &Hub{
-		clients:   make(map[*websocket.Conn]bool),
-		players:   make(map[string]*Player),
-		votes:     make(map[string]string),
-		phase:     "LOBBY",
-		qIndex:    0,
-		questions: defaultQuestions,
+		clients:     make(map[*websocket.Conn]bool),
+		players:     make(map[string]*Player),
+		submissions: make(map[string]string),
+		phase:       "LOBBY",
+		qIndex:      0,
+		questions:   defaultQuestions,
 	}
 }
 
@@ -106,6 +149,11 @@ func (h *Hub) RemoveClient(conn *websocket.Conn) {
 	h.mu.Unlock()
 }
 
+// 대소문자·앞뒤 공백 무시 비교
+func normalize(s string) string {
+	return strings.ToLower(strings.TrimSpace(s))
+}
+
 func (h *Hub) HandleMessage(msg ClientMessage) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -115,54 +163,83 @@ func (h *Hub) HandleMessage(msg ClientMessage) {
 		if msg.Index >= 0 && msg.Index < len(h.questions) {
 			h.qIndex = msg.Index
 			h.phase = "QUESTION"
-			h.votes = make(map[string]string) // 새 라운드 투표 초기화
+			h.submissions = make(map[string]string)
 			h.lastResult = nil
 			h.broadcastLocked()
 		}
 
-	case "VOTE":
-		if h.phase != "QUESTION" || (msg.Choice != "A" && msg.Choice != "B") {
+	case "VOTE": // BALANCE 선택 & ZOOM 단어 제출 공용
+		if h.phase != "QUESTION" {
 			return
 		}
-		if _, exists := h.players[msg.PlayerID]; exists {
-			h.votes[msg.PlayerID] = msg.Choice
+		if _, exists := h.players[msg.PlayerID]; !exists {
+			return
+		}
+		q := h.questions[h.qIndex]
+		if q.Type == "BALANCE" && (msg.Choice == "A" || msg.Choice == "B") {
+			h.submissions[msg.PlayerID] = msg.Choice
+		} else if q.Type == "ZOOM" && strings.TrimSpace(msg.Choice) != "" {
+			h.submissions[msg.PlayerID] = msg.Choice
 		}
 
 	case "FINISH_QUESTION":
 		if h.phase != "QUESTION" {
 			return
 		}
-		res := &VoteResult{
-			OptionAVoters: []string{},
-			OptionBVoters: []string{},
-		}
-		var aIDs, bIDs []string
+		q := h.questions[h.qIndex]
+		res := &RoundResult{}
 
-		for pid, choice := range h.votes {
-			p, ok := h.players[pid]
-			if !ok {
-				continue
-			}
-			if choice == "A" {
-				res.OptionAVoters = append(res.OptionAVoters, p.Nickname)
-				aIDs = append(aIDs, pid)
-			} else if choice == "B" {
-				res.OptionBVoters = append(res.OptionBVoters, p.Nickname)
-				bIDs = append(bIDs, pid)
-			}
-		}
+		if q.Type == "BALANCE" {
+			res.OptionAVoters = []string{}
+			res.OptionBVoters = []string{}
+			var aIDs, bIDs []string
 
-		// 다수결 승리자 +100점 (동률이면 양쪽 모두 지급)
-		var winnerIDs []string
-		if len(aIDs) > len(bIDs) {
-			winnerIDs = aIDs
-		} else if len(bIDs) > len(aIDs) {
-			winnerIDs = bIDs
-		} else {
-			winnerIDs = append(aIDs, bIDs...)
-		}
-		for _, id := range winnerIDs {
-			h.players[id].Score += 100
+			for pid, choice := range h.submissions {
+				p, ok := h.players[pid]
+				if !ok {
+					continue
+				}
+				if choice == "A" {
+					res.OptionAVoters = append(res.OptionAVoters, p.Nickname)
+					aIDs = append(aIDs, pid)
+				} else if choice == "B" {
+					res.OptionBVoters = append(res.OptionBVoters, p.Nickname)
+					bIDs = append(bIDs, pid)
+				}
+			}
+
+			var winnerIDs []string
+			if len(aIDs) > len(bIDs) {
+				winnerIDs = aIDs
+			} else if len(bIDs) > len(aIDs) {
+				winnerIDs = bIDs
+			} else {
+				winnerIDs = append(aIDs, bIDs...)
+			}
+			for _, id := range winnerIDs {
+				h.players[id].Score += 100
+			}
+		} else if q.Type == "ZOOM" {
+			res.CorrectPlayers = []string{}
+			res.CorrectPlayerIDs = []string{}
+			res.DisplayAnswer = q.DisplayAnswer
+
+			validAnswers := make(map[string]bool)
+			for _, ans := range q.Answers {
+				validAnswers[normalize(ans)] = true
+			}
+
+			for pid, userInput := range h.submissions {
+				p, ok := h.players[pid]
+				if !ok {
+					continue
+				}
+				if validAnswers[normalize(userInput)] {
+					p.Score += 100
+					res.CorrectPlayers = append(res.CorrectPlayers, p.Nickname)
+					res.CorrectPlayerIDs = append(res.CorrectPlayerIDs, pid)
+				}
+			}
 		}
 
 		h.lastResult = res
@@ -174,8 +251,8 @@ func (h *Hub) HandleMessage(msg ClientMessage) {
 		h.broadcastLocked()
 
 	case "RESET_GAME":
-		h.players = make(map[string]*Player) // 기존 참가자 목록 전체 삭제
-		h.votes = make(map[string]string)
+		h.players = make(map[string]*Player)
+		h.submissions = make(map[string]string)
 		h.phase = "LOBBY"
 		h.qIndex = 0
 		h.lastResult = nil
@@ -198,6 +275,10 @@ func (h *Hub) broadcastLocked() {
 	var currentQ *Question
 	if len(h.questions) > 0 && h.qIndex < len(h.questions) {
 		q := h.questions[h.qIndex]
+		// 문제 진행 중에는 정답 텍스트를 비워서 전송
+		if h.phase == "QUESTION" {
+			q.DisplayAnswer = ""
+		}
 		currentQ = &q
 	}
 
@@ -208,7 +289,7 @@ func (h *Hub) broadcastLocked() {
 		Question:       currentQ,
 		QuestionIndex:  h.qIndex,
 		TotalQuestions: len(h.questions),
-		VoteResult:     h.lastResult,
+		RoundResult:    h.lastResult,
 	}
 
 	for conn := range h.clients {
@@ -262,15 +343,15 @@ func main() {
 		}
 	})
 
-	// Vite 빌드 결과물(dist) 서빙
+	// 정적 파일 서빙 (assets, images, bgm)
 	r.Static("/assets", "./dist/assets")
-	r.StaticFile("/bgm.mp3", "./dist/bgm.mp3") // BGM 파일이 있을 경우
+	r.Static("/images", "./dist/images")
+	r.StaticFile("/bgm.mp3", "./dist/bgm.mp3")
 
-	// React Router(/host, /play) 경로 처리
 	r.NoRoute(func(c *gin.Context) {
 		c.File("./dist/index.html")
 	})
 
-	log.Println("퀴즈 서버 실행 중: :8080")
+	log.Println("🚀 クイズサーバー起動中: :8080")
 	r.Run(":8080")
 }

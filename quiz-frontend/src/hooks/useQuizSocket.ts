@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import type { BalanceQuestion, GamePhase, Player, VoteResult } from '../types';
+import type { GamePhase, Player, Question, RoundResult } from '../types';
 
 export interface ServerState {
     phase: GamePhase;
     players: Player[];
-    question: BalanceQuestion | null;
+    question: Question | null;
     questionIndex: number;
     totalQuestions: number;
-    voteResult: VoteResult | null;
+    roundResult: RoundResult | null;
 }
 
 export function useQuizSocket() {
@@ -18,7 +18,7 @@ export function useQuizSocket() {
         question: null,
         questionIndex: 0,
         totalQuestions: 0,
-        voteResult: null,
+        roundResult: null,
     });
 
     useEffect(() => {
@@ -39,7 +39,7 @@ export function useQuizSocket() {
                         question: data.question,
                         questionIndex: data.questionIndex,
                         totalQuestions: data.totalQuestions,
-                        voteResult: data.voteResult,
+                        roundResult: data.roundResult,
                     });
                 }
             };
