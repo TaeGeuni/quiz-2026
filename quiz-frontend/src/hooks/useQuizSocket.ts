@@ -5,8 +5,8 @@ export interface ServerState {
     phase: GamePhase;
     players: Player[];
     question: Question | null;
-    questionIndex: number;
-    totalQuestions: number;
+    questionLabel: string;
+    nextPhaseHint: 'QUESTION' | 'INTRO' | 'FINAL';
     roundResult: RoundResult | null;
 }
 
@@ -16,8 +16,8 @@ export function useQuizSocket() {
         phase: 'LOBBY',
         players: [],
         question: null,
-        questionIndex: 0,
-        totalQuestions: 0,
+        questionLabel: '',
+        nextPhaseHint: 'QUESTION',
         roundResult: null,
     });
 
@@ -37,8 +37,8 @@ export function useQuizSocket() {
                         phase: data.phase,
                         players: data.players || [],
                         question: data.question,
-                        questionIndex: data.questionIndex,
-                        totalQuestions: data.totalQuestions,
+                        questionLabel: data.questionLabel || '',
+                        nextPhaseHint: data.nextPhaseHint || 'QUESTION',
                         roundResult: data.roundResult,
                     });
                 }

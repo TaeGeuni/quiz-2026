@@ -6,10 +6,7 @@ const AVATARS = ['🦊', '🐻', '🐰', '🦁', '🐼', '🐯', '🐶', '🐱']
 
 export default function PlayPage() {
     const { state, send } = useQuizSocket();
-    const { phase, players, question, roundResult } = state;
-    // 기존 state 아래에 추가
-    const [answerInput, setAnswerInput] = useState('');
-    const [submittedAnswer, setSubmittedAnswer] = useState('');
+    const { phase, players, question, questionLabel, roundResult } = state;
 
     const [me, setMe] = useState<Player | null>(() => {
         const saved = localStorage.getItem('quiz_player');
@@ -18,6 +15,8 @@ export default function PlayPage() {
     const [nickname, setNickname] = useState('');
     const [avatar, setAvatar] = useState(AVATARS[0]);
     const [selected, setSelected] = useState<'A' | 'B' | null>(null);
+    const [answerInput, setAnswerInput] = useState('');
+    const [submittedAnswer, setSubmittedAnswer] = useState('');
 
     useEffect(() => {
         if (phase === 'QUESTION') {
@@ -26,14 +25,6 @@ export default function PlayPage() {
             setSubmittedAnswer('');
         }
     }, [phase, question?.id]);
-
-    const handleSubmitText = (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!me || !answerInput.trim()) return;
-        const text = answerInput.trim();
-        setSubmittedAnswer(text);
-        send({ type: 'VOTE', playerId: me.id, choice: text });
-    };
 
     const myIndex = me ? players.findIndex((p) => p.id === me.id) : -1;
     const myServerData = myIndex >= 0 ? players[myIndex] : null;
@@ -59,6 +50,14 @@ export default function PlayPage() {
         if (!me) return;
         setSelected(choice);
         send({ type: 'VOTE', playerId: me.id, choice });
+    };
+
+    const handleSubmitText = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!me || !answerInput.trim()) return;
+        const text = answerInput.trim();
+        setSubmittedAnswer(text);
+        send({ type: 'VOTE', playerId: me.id, choice: text });
     };
 
     return (
@@ -101,8 +100,8 @@ export default function PlayPage() {
                     </button>
                 </form>
             ) : (
-                <div className="flex-1 flex flex-col p-5">
-                    <div className="flex justify-between items-center pb-4">
+                <div className="flex-1 flex flex-col p-5 overflow-hidden">
+                    <div className="flex justify-between items-center pb-4 shrink-0">
                         <span className="font-bold text-lg">
                             {myServerData!.avatar} {myServerData!.nickname}
                         </span>
@@ -111,6 +110,7 @@ export default function PlayPage() {
                         </span>
                     </div>
 
+                    {/* 대기실 */}
                     {phase === 'LOBBY' && (
                         <div className="flex-1 flex flex-col items-center justify-center text-center space-y-4">
                             <div className="text-6xl animate-bounce">{myServerData!.avatar}</div>
@@ -121,12 +121,50 @@ export default function PlayPage() {
                         </div>
                     )}
 
+                    {/* 게임 설명 (INTRO) */}
+                    {phase === 'INTRO' && question && (
+                        <div className="flex-1 flex flex-col justify-center space-y-5">
+                            <div className="bg-slate-900 border border-indigo-500/50 rounded-3xl p-6 space-y-4">
+                                <p className="text-center text-xs font-bold text-indigo-300">
+                                    {question.type === 'BALANCE' ? 'GAME 1 / 2' : 'GAME 2 / 2'}
+                                </p>
+                                <h2 className="text-2xl font-black text-center">
+                                    {question.type === 'BALANCE' ? '⚖️ バランスゲーム' : '🔍 ズーム画像クイズ'}
+                                </h2>
+                                <div className="text-sm text-slate-200 space-y-2.5 leading-relaxed">
+                                    {question.type === 'BALANCE' ? (
+                                        <>
+                                            <p>• A・Bどちらかを選択！</p>
+                                            <p>• <span className="text-amber-400 font-bold">多数派</span>を選んだ全員に +100pt！</p>
+                                            <p>• 最初は<span className="text-emerald-400 font-bold">スコアなしの練習問題</span>です。</p>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <p>• 拡大された写真を見てテキストで回答！</p>
+                                            <p>• 日本語・韓国語・英語どれでもOK！</p>
+                                            <p>• <span className="text-amber-400 font-bold">早く正解するほど高得点</span>（最大200pt）！</p>
+                                            <p className="text-xs text-slate-400">※回答を修正すると修正時の時間が適用されます。</p>
+                                            <p>• 最初は<span className="text-emerald-400 font-bold">スコアなしの練習問題</span>です。</p>
+                                        </>
+                                    )}
+                                </div>
+                            </div>
+                            <p className="text-center text-sm text-slate-400 animate-pulse">
+                                まもなく始まります...
+                            </p>
+                        </div>
+                    )}
+
+                    {/* 문제 화면 */}
                     {phase === 'QUESTION' && question && (
                         question.type === 'BALANCE' ? (
                             <div className="flex-1 flex flex-col gap-4">
-                                <div className="py-4 text-center">
-                                    <span className="text-xs font-bold text-amber-400">BALANCE GAME</span>
-                                    <h2 className="text-xl font-black mt-1">{question.title}</h2>
+                                <div className="py-2 text-center space-y-1">
+                                    <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${question.isPractice ? 'bg-emerald-500/20 text-emerald-300' : 'text-amber-400'
+                                        }`}>
+                                        {question.isPractice ? '🔰 練習問題（スコアなし）' : `BALANCE GAME ・ ${questionLabel}`}
+                                    </span>
+                                    <h2 className="text-xl font-black">{question.title}</h2>
                                 </div>
                                 <button
                                     onClick={() => handleVote('A')}
@@ -148,14 +186,16 @@ export default function PlayPage() {
                                 </button>
                             </div>
                         ) : (
-                            /* ZOOM 퀴즈: 모바일에서도 확대 이미지 표시 + 단어 입력 */
-                            <form onSubmit={handleSubmitText} className="flex-1 flex flex-col gap-4">
-                                <div className="text-center">
-                                    <span className="text-xs font-bold text-amber-400">ZOOM QUIZ</span>
-                                    <h2 className="text-lg font-black mt-1">{question.title}</h2>
+                            <form onSubmit={handleSubmitText} className="flex-1 flex flex-col gap-3">
+                                <div className="text-center space-y-1">
+                                    <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${question.isPractice ? 'bg-emerald-500/20 text-emerald-300' : 'text-amber-400'
+                                        }`}>
+                                        {question.isPractice ? '🔰 練習問題（スコアなし）' : `ZOOM QUIZ ・ ${questionLabel}`}
+                                    </span>
+                                    <h2 className="text-lg font-black">{question.title}</h2>
                                 </div>
 
-                                <div className="w-full h-48 rounded-2xl overflow-hidden border-2 border-amber-400 bg-black">
+                                <div className="w-full h-44 rounded-2xl overflow-hidden border-2 border-amber-400 bg-black shrink-0">
                                     <img
                                         src={question.imageUrl}
                                         alt="zoom"
@@ -179,7 +219,7 @@ export default function PlayPage() {
                                     type="submit"
                                     className="w-full py-4 rounded-2xl bg-amber-500 text-slate-950 active:scale-95 transition text-xl font-black"
                                 >
-                                    {submittedAnswer ? '回答を変更する' : '回答を送信'}
+                                    {submittedAnswer ? '回答を変更する（時間更新）' : '回答を送信'}
                                 </button>
 
                                 {submittedAnswer && (
@@ -191,6 +231,7 @@ export default function PlayPage() {
                         )
                     )}
 
+                    {/* 결과 화면 */}
                     {phase === 'RESULT' && question && (
                         question.type === 'BALANCE' ? (() => {
                             const aVoters = roundResult?.optionAVoters || [];
@@ -206,23 +247,27 @@ export default function PlayPage() {
                                 <div className="flex-1 flex flex-col space-y-4 overflow-y-auto pb-4">
                                     <div
                                         className={`p-4 rounded-2xl text-center border ${!selected
-                                                ? 'bg-slate-800/80 border-slate-700'
-                                                : isWin
-                                                    ? 'bg-emerald-500/20 border-emerald-400'
-                                                    : 'bg-rose-500/20 border-rose-400'
+                                            ? 'bg-slate-800/80 border-slate-700'
+                                            : isWin
+                                                ? 'bg-emerald-500/20 border-emerald-400'
+                                                : 'bg-rose-500/20 border-rose-400'
                                             }`}
                                     >
                                         <p className="text-2xl font-black">
-                                            {!selected ? '⏱️ 時間切れ！' : isWin ? '🎉 多数派！ +100pt' : '😢 少数派...'}
+                                            {!selected
+                                                ? '⏱️ 時間切れ！'
+                                                : isWin
+                                                    ? question.isPractice ? '🎉 多数派！（練習・0pt）' : '🎉 多数派！ +100pt'
+                                                    : '😢 少数派...'}
                                         </p>
                                         <p className="text-xs text-slate-300 mt-1">{question.title}</p>
                                     </div>
 
-                                    <div className="w-full h-11 rounded-xl overflow-hidden flex font-black text-base shadow">
-                                        <div style={{ width: `${percentA}%` }} className="bg-rose-500 flex items-center justify-center transition-all duration-700">
+                                    <div className="w-full h-11 rounded-xl overflow-hidden flex font-black text-base shadow shrink-0">
+                                        <div style={{ width: `${percentA}%` }} className="bg-rose-500 flex items-center justify-center">
                                             {percentA > 0 && `${percentA}%`}
                                         </div>
-                                        <div style={{ width: `${percentB}%` }} className="bg-sky-500 flex items-center justify-center transition-all duration-700">
+                                        <div style={{ width: `${percentB}%` }} className="bg-sky-500 flex items-center justify-center">
                                             {percentB > 0 && `${percentB}%`}
                                         </div>
                                     </div>
@@ -265,19 +310,26 @@ export default function PlayPage() {
                                 </div>
                             );
                         })() : (() => {
-                            /* ZOOM 퀴즈 결과: 내 정답 여부 + 정답 + 원본 사진 */
-                            const isCorrect = Boolean(me && roundResult?.correctPlayerIds?.includes(me.id));
+                            const myEntry = me ? roundResult?.correctEntries?.find((e) => e.playerId === me.id) : undefined;
+                            const isCorrect = Boolean(myEntry);
                             return (
                                 <div className="flex-1 flex flex-col space-y-4 overflow-y-auto pb-4">
                                     <div
                                         className={`p-4 rounded-2xl text-center border ${isCorrect
-                                                ? 'bg-emerald-500/20 border-emerald-400'
-                                                : 'bg-rose-500/20 border-rose-400'
+                                            ? 'bg-emerald-500/20 border-emerald-400'
+                                            : 'bg-rose-500/20 border-rose-400'
                                             }`}
                                     >
                                         <p className="text-2xl font-black">
-                                            {isCorrect ? '🎉 正解！ +100pt' : '😢 不正解...'}
+                                            {isCorrect
+                                                ? question.isPractice
+                                                    ? `🎉 正解！（練習・0pt）`
+                                                    : `🎉 正解！ +${myEntry!.points}pt`
+                                                : '😢 不正解...'}
                                         </p>
+                                        {isCorrect && (
+                                            <p className="text-xs text-emerald-300 mt-0.5">回答スピード: {myEntry!.elapsedSec}秒</p>
+                                        )}
                                         <p className="text-sm font-bold text-white mt-1">
                                             正解: {roundResult?.displayAnswer}
                                         </p>
@@ -286,19 +338,15 @@ export default function PlayPage() {
                                         )}
                                     </div>
 
-                                    {/* 원본 사진 확인 */}
-                                    <div className="w-full h-56 rounded-2xl overflow-hidden border-2 border-slate-700 bg-black">
-                                        <img
-                                            src={question.imageUrl}
-                                            alt="original"
-                                            className="w-full h-full object-contain"
-                                        />
+                                    <div className="w-full h-56 rounded-2xl overflow-hidden border-2 border-slate-700 bg-black shrink-0">
+                                        <img src={question.imageUrl} alt="original" className="w-full h-full object-contain" />
                                     </div>
                                 </div>
                             );
                         })()
                     )}
 
+                    {/* 최종 순위 */}
                     {phase === 'FINAL' && (
                         <div className="flex-1 flex flex-col space-y-4 overflow-y-auto">
                             <div className="bg-indigo-600/30 border border-indigo-400 rounded-3xl p-5 text-center">
