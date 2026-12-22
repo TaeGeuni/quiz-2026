@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -21,9 +22,8 @@ type Question struct {
 	IsPractice bool   `json:"isPractice"`
 	Title      string `json:"title"`
 	TimeLimit  int    `json:"timeLimit"`
-	// BALANCE 전용
-	OptionA string `json:"optionA,omitempty"`
-	OptionB string `json:"optionB,omitempty"`
+	// BALANCE 전용 (2개 이상 자유롭게 설정)
+	Options []string `json:"options,omitempty"`
 	// ZOOM 전용
 	ImageURL      string   `json:"imageUrl,omitempty"`
 	ZoomScale     float64  `json:"zoomScale,omitempty"`
@@ -44,6 +44,15 @@ type Submission struct {
 	SubmittedAt time.Time
 }
 
+type BalanceOptionResult struct {
+	Index   int      `json:"index"`
+	Label   string   `json:"label"`
+	Voters  []string `json:"voters"`
+	Percent int      `json:"percent"`
+	Points  int      `json:"points"`
+	Rank    int      `json:"rank"`
+}
+
 type ZoomCorrectEntry struct {
 	PlayerID   string  `json:"playerId"`
 	Nickname   string  `json:"nickname"`
@@ -53,8 +62,7 @@ type ZoomCorrectEntry struct {
 
 type RoundResult struct {
 	// BALANCE 결과
-	OptionAVoters []string `json:"optionAVoters,omitempty"`
-	OptionBVoters []string `json:"optionBVoters,omitempty"`
+	BalanceResults []BalanceOptionResult `json:"balanceResults,omitempty"`
 	// ZOOM 결과
 	CorrectEntries []ZoomCorrectEntry `json:"correctEntries,omitempty"`
 	DisplayAnswer  string             `json:"displayAnswer,omitempty"`
@@ -63,44 +71,91 @@ type RoundResult struct {
 type ClientMessage struct {
 	Type     string `json:"type"`
 	PlayerID string `json:"playerId,omitempty"`
-	Choice   string `json:"choice,omitempty"`
+	Choice   string `json:"choice,omitempty"` // BALANCE: 옵션 인덱스("0","1",...), ZOOM: 입력 텍스트
 }
 
 type StateSyncMessage struct {
 	Type          string       `json:"type"`
-	Phase         string       `json:"phase"` // LOBBY, INTRO, QUESTION, RESULT, FINAL
+	Phase         string       `json:"phase"`
 	Players       []Player     `json:"players"`
 	Question      *Question    `json:"question"`
-	QuestionLabel string       `json:"questionLabel"` // 예: "練習問題", "第1問"
-	NextPhaseHint string       `json:"nextPhaseHint"` // "QUESTION", "INTRO", "FINAL"
+	QuestionLabel string       `json:"questionLabel"`
+	NextPhaseHint string       `json:"nextPhaseHint"`
 	RoundResult   *RoundResult `json:"roundResult"`
 }
 
-// 1부: 밸런스 게임 (연습 1 + 본게임) -> 2부: 줌 이미지 퀴즈 (연습 1 + 본게임)
 var defaultQuestions = []Question{
 	// === 第1ゲーム：バランスゲーム ===
 	{
 		ID: 1, Type: "BALANCE", IsPractice: true,
-		Title:   "【練習】朝ごはんに食べるならどっち？",
-		OptionA: "🍚 ご飯派", OptionB: "🍞 パン派",
+		Title:     "【練習】朝ごはんに食べるならどっち？",
+		Options:   []string{"🍚 ご飯派", "🍞 パン派"},
 		TimeLimit: 10,
 	},
 	{
 		ID: 2, Type: "BALANCE", IsPractice: false,
-		Title:   "一生どちらか一つの季節しか生きられないなら？",
-		OptionA: "🔥 真夏（35℃）", OptionB: "❄️ 真冬（-15℃）",
+		Title:     "一生どちらか一つの季節しか生きられないなら？",
+		Options:   []string{"🔥 真夏（35℃）", "❄️ 真冬（-15℃）"},
 		TimeLimit: 10,
 	},
 	{
 		ID: 3, Type: "BALANCE", IsPractice: false,
-		Title:   "会社の福利厚生、どちらか一つ選ぶなら？",
-		OptionA: "💰 年収10%アップ", OptionB: "🏖️ 週休3日制",
+		Title:     "人生をリセットできるボタンがあったら？",
+		Options:   []string{"🐤 押す", "🐔 押さない"},
 		TimeLimit: 10,
+	},
+	{
+		ID: 4, Type: "BALANCE", IsPractice: false,
+		Title:     "優先するのは？",
+		Options:   []string{"🍚 食欲", "😴 睡眠欲"},
+		TimeLimit: 10,
+	},
+	{
+		ID: 5, Type: "BALANCE", IsPractice: false,
+		Title:     "もっと好きな方は？",
+		Options:   []string{"🐶 犬", "😺 猫"},
+		TimeLimit: 10,
+	},
+	{
+		ID: 6, Type: "BALANCE", IsPractice: false,
+		Title:     "テンションが上がるのは？",
+		Options:   []string{"👯 金曜日", "💸 給料日"},
+		TimeLimit: 10,
+	},
+	{
+		ID: 7, Type: "BALANCE", IsPractice: false,
+		Title:     "一番大切な人がG（ゴキブリ）になったら？",
+		Options:   []string{"🙅 捕る", "🙆 かう"},
+		TimeLimit: 10,
+	},
+	{
+		ID: 8, Type: "BALANCE", IsPractice: false,
+		Title:     "食べるならどっち？",
+		Options:   []string{"🍣 寿司", "🍖 焼肉"},
+		TimeLimit: 10,
+	},
+	{
+		ID: 9, Type: "BALANCE", IsPractice: false,
+		Title:     "おにぎりの具といえば？",
+		Options:   []string{"🐟 鮭", "🫒 梅"},
+		TimeLimit: 10,
+	},
+	{
+		ID: 10, Type: "BALANCE", IsPractice: false,
+		Title:     "あなたはどっち派？",
+		Options:   []string{"🍄‍🟫 きのこの山", "🎍 たけのこの里"},
+		TimeLimit: 10,
+	},
+	{
+		ID: 11, Type: "BALANCE", IsPractice: false,
+		Title:     "普段よく行くコンビニは？",
+		Options:   []string{"🏪 セブンイレブン", "🏪 ローソン", "🏪 ファミリーマート", "🏪 ミニストップ"},
+		TimeLimit: 12,
 	},
 
 	// === 第2ゲーム：ズーム画像クイズ ===
 	{
-		ID: 4, Type: "ZOOM", IsPractice: true,
+		ID: 12, Type: "ZOOM", IsPractice: true,
 		Title:         "【練習】この動物は何でしょう？",
 		ImageURL:      "/images/cat.jpg",
 		ZoomScale:     4.5,
@@ -110,7 +165,7 @@ var defaultQuestions = []Question{
 		TimeLimit:     20,
 	},
 	{
-		ID: 5, Type: "ZOOM", IsPractice: false,
+		ID: 13, Type: "ZOOM", IsPractice: false,
 		Title:         "これは何でしょう？（日本語・韓国語・英語OK）",
 		ImageURL:      "/images/takoyaki.jpg",
 		ZoomScale:     4.5,
@@ -211,7 +266,6 @@ func (h *Hub) HandleMessage(msg ClientMessage) {
 			nextType := h.questions[h.qIndex].Type
 			h.lastResult = nil
 
-			// 게임 종류가 바뀌면 게임 설명(INTRO) 화면으로 이동
 			if prevType != nextType {
 				h.phase = "INTRO"
 			} else {
@@ -230,13 +284,15 @@ func (h *Hub) HandleMessage(msg ClientMessage) {
 			return
 		}
 		q := h.questions[h.qIndex]
-		if q.Type == "BALANCE" && (msg.Choice == "A" || msg.Choice == "B") {
-			h.submissions[msg.PlayerID] = Submission{
-				Choice:      msg.Choice,
-				SubmittedAt: time.Now(),
+		if q.Type == "BALANCE" {
+			idx, err := strconv.Atoi(msg.Choice)
+			if err == nil && idx >= 0 && idx < len(q.Options) {
+				h.submissions[msg.PlayerID] = Submission{
+					Choice:      msg.Choice,
+					SubmittedAt: time.Now(),
+				}
 			}
 		} else if q.Type == "ZOOM" && strings.TrimSpace(msg.Choice) != "" {
-			// 수정 시 제출 시각도 현재 시각으로 갱신
 			h.submissions[msg.PlayerID] = Submission{
 				Choice:      msg.Choice,
 				SubmittedAt: time.Now(),
@@ -251,38 +307,88 @@ func (h *Hub) HandleMessage(msg ClientMessage) {
 		res := &RoundResult{}
 
 		if q.Type == "BALANCE" {
-			res.OptionAVoters = []string{}
-			res.OptionBVoters = []string{}
-			var aIDs, bIDs []string
+			k := len(q.Options)
+			votersByOpt := make([][]string, k)
+			voterIDsByOpt := make([][]string, k)
+			for i := 0; i < k; i++ {
+				votersByOpt[i] = []string{}
+				voterIDsByOpt[i] = []string{}
+			}
 
+			totalVotes := 0
 			for pid, sub := range h.submissions {
 				p, ok := h.players[pid]
 				if !ok {
 					continue
 				}
-				if sub.Choice == "A" {
-					res.OptionAVoters = append(res.OptionAVoters, p.Nickname)
-					aIDs = append(aIDs, pid)
-				} else if sub.Choice == "B" {
-					res.OptionBVoters = append(res.OptionBVoters, p.Nickname)
-					bIDs = append(bIDs, pid)
+				idx, err := strconv.Atoi(sub.Choice)
+				if err != nil || idx < 0 || idx >= k {
+					continue
+				}
+				votersByOpt[idx] = append(votersByOpt[idx], p.Nickname)
+				voterIDsByOpt[idx] = append(voterIDsByOpt[idx], pid)
+				totalVotes++
+			}
+
+			// 최다/최소 득표수 계산
+			maxCount, minCount := -1, math.MaxInt
+			for i := 0; i < k; i++ {
+				c := len(votersByOpt[i])
+				if c > maxCount {
+					maxCount = c
+				}
+				if c < minCount {
+					minCount = c
 				}
 			}
 
-			// 연습 문제가 아닐 때만 점수 부여
-			if !q.IsPractice {
-				var winnerIDs []string
-				if len(aIDs) > len(bIDs) {
-					winnerIDs = aIDs
-				} else if len(bIDs) > len(aIDs) {
-					winnerIDs = bIDs
-				} else {
-					winnerIDs = append(aIDs, bIDs...)
+			results := make([]BalanceOptionResult, k)
+			for i := 0; i < k; i++ {
+				count := len(votersByOpt[i])
+
+				// 1-based 순위 계산 (동점자는 같은 순위)
+				rank := 1
+				for j := 0; j < k; j++ {
+					if len(votersByOpt[j]) > count {
+						rank++
+					}
 				}
-				for _, id := range winnerIDs {
-					h.players[id].Score += 100
+
+				percent := 0
+				if totalVotes > 0 {
+					percent = int(math.Round(float64(count) / float64(totalVotes) * 100))
+				}
+
+				// 순위별 차등 배점 계산 (1위 100점 ~ 최하위 0점)
+				points := 0
+				if !q.IsPractice && totalVotes > 0 {
+					if maxCount == minCount || k <= 1 {
+						points = 100
+					} else if count == minCount {
+						points = 0
+					} else {
+						r := rank - 1
+						points = int(math.Round(float64(k-1-r)/float64(k-1)*20)) * 5
+					}
+				}
+
+				if points > 0 {
+					for _, pid := range voterIDsByOpt[i] {
+						h.players[pid].Score += points
+					}
+				}
+
+				results[i] = BalanceOptionResult{
+					Index:   i,
+					Label:   q.Options[i],
+					Voters:  votersByOpt[i],
+					Percent: percent,
+					Points:  points,
+					Rank:    rank,
 				}
 			}
+			res.BalanceResults = results
+
 		} else if q.Type == "ZOOM" {
 			res.CorrectEntries = []ZoomCorrectEntry{}
 			res.DisplayAnswer = q.DisplayAnswer
@@ -314,7 +420,6 @@ func (h *Hub) HandleMessage(msg ClientMessage) {
 
 					earned := 0
 					if !q.IsPractice {
-						// 기본 100점 + 남은 시간 비율에 따른 스피드 보너스 (최대 +100점)
 						ratio := (limit - elapsed) / limit
 						earned = 100 + int(math.Round(ratio*100))
 						p.Score += earned
@@ -329,7 +434,6 @@ func (h *Hub) HandleMessage(msg ClientMessage) {
 				}
 			}
 
-			// 빠른 순서(소요 시간 오름차순)로 정렬
 			sort.Slice(res.CorrectEntries, func(i, j int) bool {
 				return res.CorrectEntries[i].ElapsedSec < res.CorrectEntries[j].ElapsedSec
 			})
@@ -357,7 +461,6 @@ func (h *Hub) getQuestionLabelLocked() string {
 	if cur.IsPractice {
 		return "練習問題"
 	}
-	// 같은 게임 타입 내에서 본게임 몇 번째 문제인지 계산
 	num := 0
 	for i := 0; i <= h.qIndex; i++ {
 		if h.questions[i].Type == cur.Type && !h.questions[i].IsPractice {

@@ -1,8 +1,45 @@
 import { useState, useEffect } from 'react';
-import type { Player } from '../types';
 import { useQuizSocket } from '../hooks/useQuizSocket';
+import { OPTION_COLORS, type Player } from '../types';
 
 const AVATARS = ['🦊', '🐻', '🐰', '🦁', '🐼', '🐯', '🐶', '🐱'];
+
+function MobileTimer({ duration }: { duration: number }) {
+    const [timeLeft, setTimeLeft] = useState(duration);
+
+    useEffect(() => {
+        let remaining = duration;
+        const interval = window.setInterval(() => {
+            remaining -= 1;
+            setTimeLeft(Math.max(0, remaining));
+            if (remaining <= 0) {
+                clearInterval(interval);
+            }
+        }, 1000);
+
+        return () => clearInterval(interval);
+    }, [duration]);
+
+    return (
+        <div className="mb-3 shrink-0 space-y-1.5">
+            <div className="flex justify-between items-center text-sm font-black">
+                <span className="text-slate-400">残り時間</span>
+                <span className={timeLeft <= 3 ? 'text-rose-400 animate-pulse text-base' : 'text-amber-400 text-base'}>
+                    ⏱️ {timeLeft}秒
+                </span>
+            </div>
+            <div className="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                <div
+                    style={{
+                        animation: `shrink-bar ${duration}s linear forwards`,
+                    }}
+                    className={`h-full transition-colors duration-300 ${timeLeft <= 3 ? 'bg-rose-500' : 'bg-amber-400'
+                        }`}
+                />
+            </div>
+        </div>
+    );
+}
 
 export default function PlayPage() {
     const { state, send } = useQuizSocket();
@@ -14,7 +51,7 @@ export default function PlayPage() {
     });
     const [nickname, setNickname] = useState('');
     const [avatar, setAvatar] = useState(AVATARS[0]);
-    const [selected, setSelected] = useState<'A' | 'B' | null>(null);
+    const [selected, setSelected] = useState<number | null>(null);
     const [answerInput, setAnswerInput] = useState('');
     const [submittedAnswer, setSubmittedAnswer] = useState('');
 
@@ -46,10 +83,10 @@ export default function PlayPage() {
         }
     };
 
-    const handleVote = (choice: 'A' | 'B') => {
+    const handleVote = (index: number) => {
         if (!me) return;
-        setSelected(choice);
-        send({ type: 'VOTE', playerId: me.id, choice });
+        setSelected(index);
+        send({ type: 'VOTE', playerId: me.id, choice: String(index) });
     };
 
     const handleSubmitText = (e: React.FormEvent) => {
@@ -102,6 +139,10 @@ export default function PlayPage() {
             ) : (
                 <div className="flex-1 flex flex-col p-5 overflow-hidden">
                     <div className="flex justify-between items-center pb-4 shrink-0">
+                        {/* 문제 진행 중 제한시간 바 */}
+                        {phase === 'QUESTION' && question && (
+                            <MobileTimer key={question.id} duration={question.timeLimit} />
+                        )}
                         <span className="font-bold text-lg">
                             {myServerData!.avatar} {myServerData!.nickname}
                         </span>
@@ -134,8 +175,8 @@ export default function PlayPage() {
                                 <div className="text-sm text-slate-200 space-y-2.5 leading-relaxed">
                                     {question.type === 'BALANCE' ? (
                                         <>
-                                            <p>• A・Bどちらかを選択！</p>
-                                            <p>• <span className="text-amber-400 font-bold">多数派</span>を選んだ全員に +100pt！</p>
+                                            <p>• 選択肢の中から1つを選択！</p>
+                                            <p>• <span className="text-amber-400 font-bold">1番多い選択肢が +100pt</span>、少ないほど減点（最下位は 0pt）！</p>
                                             <p>• 最初は<span className="text-emerald-400 font-bold">スコアなしの練習問題</span>です。</p>
                                         </>
                                     ) : (
@@ -158,32 +199,29 @@ export default function PlayPage() {
                     {/* 문제 화면 */}
                     {phase === 'QUESTION' && question && (
                         question.type === 'BALANCE' ? (
-                            <div className="flex-1 flex flex-col gap-4">
-                                <div className="py-2 text-center space-y-1">
+                            <div className="flex-1 flex flex-col gap-3">
+                                <div className="py-2 text-center space-y-1 shrink-0">
                                     <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${question.isPractice ? 'bg-emerald-500/20 text-emerald-300' : 'text-amber-400'
                                         }`}>
                                         {question.isPractice ? '🔰 練習問題（スコアなし）' : `BALANCE GAME ・ ${questionLabel}`}
                                     </span>
                                     <h2 className="text-xl font-black">{question.title}</h2>
                                 </div>
-                                <button
-                                    onClick={() => handleVote('A')}
-                                    className={`flex-1 rounded-3xl p-6 text-2xl font-black transition active:scale-95 border-4 ${selected === 'A'
-                                        ? 'bg-rose-600 border-white shadow-lg'
-                                        : 'bg-rose-600/80 border-transparent opacity-90'
-                                        }`}
-                                >
-                                    A. {question.optionA}
-                                </button>
-                                <button
-                                    onClick={() => handleVote('B')}
-                                    className={`flex-1 rounded-3xl p-6 text-2xl font-black transition active:scale-95 border-4 ${selected === 'B'
-                                        ? 'bg-sky-600 border-white shadow-lg'
-                                        : 'bg-sky-600/80 border-transparent opacity-90'
-                                        }`}
-                                >
-                                    B. {question.optionB}
-                                </button>
+                                {(question.options || []).map((opt, idx) => {
+                                    const color = OPTION_COLORS[idx % OPTION_COLORS.length];
+                                    const letter = String.fromCharCode(65 + idx);
+                                    const isSelected = selected === idx;
+                                    return (
+                                        <button
+                                            key={idx}
+                                            onClick={() => handleVote(idx)}
+                                            className={`flex-1 rounded-2xl px-5 py-3 text-xl font-black transition active:scale-95 border-4 ${isSelected ? `${color.selected} shadow-lg` : `${color.btn} border-transparent opacity-90`
+                                                }`}
+                                        >
+                                            {letter}. {opt}
+                                        </button>
+                                    );
+                                })}
                             </div>
                         ) : (
                             <form onSubmit={handleSubmitText} className="flex-1 flex flex-col gap-3">
@@ -234,78 +272,78 @@ export default function PlayPage() {
                     {/* 결과 화면 */}
                     {phase === 'RESULT' && question && (
                         question.type === 'BALANCE' ? (() => {
-                            const aVoters = roundResult?.optionAVoters || [];
-                            const bVoters = roundResult?.optionBVoters || [];
-                            const totalVotes = aVoters.length + bVoters.length || 1;
-                            const percentA = Math.round((aVoters.length / totalVotes) * 100);
-                            const percentB = 100 - percentA;
-                            const isWin =
-                                (selected === 'A' && aVoters.length >= bVoters.length) ||
-                                (selected === 'B' && bVoters.length >= aVoters.length);
+                            const balanceResults = roundResult?.balanceResults || [];
+                            const myResult = selected !== null ? balanceResults.find((r) => r.index === selected) : undefined;
 
                             return (
                                 <div className="flex-1 flex flex-col space-y-4 overflow-y-auto pb-4">
                                     <div
-                                        className={`p-4 rounded-2xl text-center border ${!selected
+                                        className={`p-4 rounded-2xl text-center border ${!myResult
                                             ? 'bg-slate-800/80 border-slate-700'
-                                            : isWin
+                                            : myResult.points > 0 || (question.isPractice && myResult.rank === 1)
                                                 ? 'bg-emerald-500/20 border-emerald-400'
                                                 : 'bg-rose-500/20 border-rose-400'
                                             }`}
                                     >
                                         <p className="text-2xl font-black">
-                                            {!selected
+                                            {!myResult
                                                 ? '⏱️ 時間切れ！'
-                                                : isWin
-                                                    ? question.isPractice ? '🎉 多数派！（練習・0pt）' : '🎉 多数派！ +100pt'
-                                                    : '😢 少数派...'}
+                                                : question.isPractice
+                                                    ? `📊 ${myResult.rank}位！（練習・0pt）`
+                                                    : myResult.points > 0
+                                                        ? `🎉 ${myResult.rank}位！ +${myResult.points}pt`
+                                                        : `😢 最下位... 0pt`}
                                         </p>
                                         <p className="text-xs text-slate-300 mt-1">{question.title}</p>
                                     </div>
 
-                                    <div className="w-full h-11 rounded-xl overflow-hidden flex font-black text-base shadow shrink-0">
-                                        <div style={{ width: `${percentA}%` }} className="bg-rose-500 flex items-center justify-center">
-                                            {percentA > 0 && `${percentA}%`}
-                                        </div>
-                                        <div style={{ width: `${percentB}%` }} className="bg-sky-500 flex items-center justify-center">
-                                            {percentB > 0 && `${percentB}%`}
-                                        </div>
+                                    {/* 다중 비율 게이지 바 */}
+                                    <div className="w-full h-11 rounded-xl overflow-hidden flex font-black text-sm shadow shrink-0 bg-slate-800">
+                                        {balanceResults.map((item) => {
+                                            if (item.percent <= 0) return null;
+                                            const color = OPTION_COLORS[item.index % OPTION_COLORS.length];
+                                            const letter = String.fromCharCode(65 + item.index);
+                                            return (
+                                                <div
+                                                    key={item.index}
+                                                    style={{ width: `${item.percent}%` }}
+                                                    className={`${color.bar} flex items-center justify-center px-1 truncate`}
+                                                >
+                                                    {letter} {item.percent}%
+                                                </div>
+                                            );
+                                        })}
                                     </div>
 
-                                    <div className="space-y-3">
-                                        <div className="bg-slate-900 border border-rose-500/40 rounded-2xl p-4">
-                                            <p className="text-sm font-bold text-rose-400 mb-2">
-                                                A. {question.optionA} ({aVoters.length}名)
-                                            </p>
-                                            <div className="flex flex-wrap gap-1.5">
-                                                {aVoters.length === 0 ? (
-                                                    <span className="text-xs text-slate-500">なし</span>
-                                                ) : (
-                                                    aVoters.map((name, i) => (
-                                                        <span key={i} className="px-2.5 py-1 bg-rose-500/20 text-rose-200 rounded-lg text-xs font-semibold">
-                                                            {name}
+                                    {/* 선택지별 결과 목록 */}
+                                    <div className="space-y-2.5">
+                                        {balanceResults.map((item) => {
+                                            const color = OPTION_COLORS[item.index % OPTION_COLORS.length];
+                                            const letter = String.fromCharCode(65 + item.index);
+                                            return (
+                                                <div key={item.index} className={`bg-slate-900 border ${color.card} rounded-2xl p-3.5`}>
+                                                    <div className="flex justify-between items-center mb-2">
+                                                        <p className={`text-sm font-bold ${color.text}`}>
+                                                            {letter}. {item.label} ({item.voters.length}名)
+                                                        </p>
+                                                        <span className="text-xs font-black text-amber-400">
+                                                            {item.rank}位 ・ {question.isPractice ? '0pt' : `+${item.points}pt`}
                                                         </span>
-                                                    ))
-                                                )}
-                                            </div>
-                                        </div>
-
-                                        <div className="bg-slate-900 border border-sky-500/40 rounded-2xl p-4">
-                                            <p className="text-sm font-bold text-sky-400 mb-2">
-                                                B. {question.optionB} ({bVoters.length}名)
-                                            </p>
-                                            <div className="flex flex-wrap gap-1.5">
-                                                {bVoters.length === 0 ? (
-                                                    <span className="text-xs text-slate-500">なし</span>
-                                                ) : (
-                                                    bVoters.map((name, i) => (
-                                                        <span key={i} className="px-2.5 py-1 bg-sky-500/20 text-sky-200 rounded-lg text-xs font-semibold">
-                                                            {name}
-                                                        </span>
-                                                    ))
-                                                )}
-                                            </div>
-                                        </div>
+                                                    </div>
+                                                    <div className="flex flex-wrap gap-1.5">
+                                                        {item.voters.length === 0 ? (
+                                                            <span className="text-xs text-slate-500">なし</span>
+                                                        ) : (
+                                                            item.voters.map((name, i) => (
+                                                                <span key={i} className={`px-2.5 py-1 rounded-lg text-xs font-semibold ${color.badge}`}>
+                                                                    {name}
+                                                                </span>
+                                                            ))
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
                                     </div>
                                 </div>
                             );
