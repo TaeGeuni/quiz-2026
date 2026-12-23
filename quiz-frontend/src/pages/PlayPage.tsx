@@ -4,21 +4,34 @@ import { OPTION_COLORS, type Player } from '../types';
 
 const AVATARS = ['🦊', '🐻', '🐰', '🦁', '🐼', '🐯', '🐶', '🐱'];
 
-function MobileTimer({ duration }: { duration: number }) {
-    const [timeLeft, setTimeLeft] = useState(duration);
+function MobileTimer({
+    duration,
+    remainingMs,
+    syncedAt,
+}: {
+    duration: number;
+    remainingMs: number;
+    syncedAt: number;
+}) {
+    const [leftMs, setLeftMs] = useState(remainingMs);
 
     useEffect(() => {
-        let remaining = duration;
+        const endAt = syncedAt + remainingMs;
+        setLeftMs(Math.max(0, endAt - Date.now()));
+
         const interval = window.setInterval(() => {
-            remaining -= 1;
-            setTimeLeft(Math.max(0, remaining));
-            if (remaining <= 0) {
+            const next = Math.max(0, endAt - Date.now());
+            setLeftMs(next);
+            if (next <= 0) {
                 clearInterval(interval);
             }
-        }, 1000);
+        }, 100);
 
         return () => clearInterval(interval);
-    }, [duration]);
+    }, [remainingMs, syncedAt]);
+
+    const timeLeft = Math.ceil(leftMs / 1000);
+    const percent = Math.max(0, Math.min(100, (leftMs / (duration * 1000)) * 100));
 
     return (
         <div className="mb-3 shrink-0 space-y-1.5">
@@ -30,10 +43,8 @@ function MobileTimer({ duration }: { duration: number }) {
             </div>
             <div className="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
                 <div
-                    style={{
-                        animation: `shrink-bar ${duration}s linear forwards`,
-                    }}
-                    className={`h-full transition-colors duration-300 ${timeLeft <= 3 ? 'bg-rose-500' : 'bg-amber-400'
+                    style={{ width: `${percent}%` }}
+                    className={`h-full transition-[width] duration-100 ease-linear ${timeLeft <= 3 ? 'bg-rose-500' : 'bg-amber-400'
                         }`}
                 />
             </div>
@@ -43,8 +54,7 @@ function MobileTimer({ duration }: { duration: number }) {
 
 export default function PlayPage() {
     const { state, send } = useQuizSocket();
-    const { phase, players, question, questionLabel, roundResult } = state;
-
+    const { phase, players, question, questionLabel, remainingMs, syncedAt, roundResult } = state;
     const [me, setMe] = useState<Player | null>(() => {
         const saved = localStorage.getItem('quiz_player');
         return saved ? JSON.parse(saved) : null;
@@ -141,7 +151,12 @@ export default function PlayPage() {
                     <div className="flex justify-between items-center pb-4 shrink-0">
                         {/* 문제 진행 중 제한시간 바 */}
                         {phase === 'QUESTION' && question && (
-                            <MobileTimer key={question.id} duration={question.timeLimit} />
+                            <MobileTimer
+                                key={question.id}
+                                duration={question.timeLimit}
+                                remainingMs={remainingMs}
+                                syncedAt={syncedAt}
+                            />
                         )}
                         <span className="font-bold text-lg">
                             {myServerData!.avatar} {myServerData!.nickname}

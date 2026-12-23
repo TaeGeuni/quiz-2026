@@ -8,8 +8,7 @@ import { OPTION_COLORS } from '../types';
 
 export default function HostPage() {
     const { state, send } = useQuizSocket();
-    const { phase, players, question, questionLabel, nextPhaseHint, roundResult } = state;
-
+    const { phase, players, question, questionLabel, nextPhaseHint, remainingMs, syncedAt, roundResult } = state;
     const [bgmOn, setBgmOn] = useState(false);
     const [timeLeft, setTimeLeft] = useState(10);
 
@@ -57,29 +56,28 @@ export default function HostPage() {
     useEffect(() => {
         if (phase !== 'QUESTION' || !question) return;
 
-        let remaining = question.timeLimit;
-        let graceTimeout: number | undefined;
-        setTimeLeft(remaining);
+        const endAt = syncedAt + remainingMs;
+        let lastSec = Math.ceil(remainingMs / 1000);
+        setTimeLeft(lastSec);
 
         const interval = window.setInterval(() => {
-            remaining -= 1;
-            setTimeLeft(Math.max(0, remaining));
+            const leftMs = Math.max(0, endAt - Date.now());
+            const sec = Math.ceil(leftMs / 1000);
 
-            if (remaining <= 0) {
-                clearInterval(interval);
-                graceTimeout = window.setTimeout(() => {
-                    send({ type: 'FINISH_QUESTION' });
-                }, 300); // 0.3초 유예시간
-            } else {
-                sound.playTick(remaining <= 3);
+            if (sec !== lastSec) {
+                lastSec = sec;
+                setTimeLeft(sec);
+                if (sec > 0) {
+                    sound.playTick(sec <= 3);
+                }
             }
-        }, 1000);
+            if (leftMs <= 0) {
+                clearInterval(interval);
+            }
+        }, 100);
 
-        return () => {
-            clearInterval(interval);
-            if (graceTimeout) clearTimeout(graceTimeout);
-        };
-    }, [phase, question?.id, send]);
+        return () => clearInterval(interval);
+    }, [phase, question?.id, remainingMs, syncedAt]);
 
     const balanceResults = roundResult?.balanceResults || [];
     const correctEntries = roundResult?.correctEntries || [];

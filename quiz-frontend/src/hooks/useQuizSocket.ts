@@ -7,6 +7,8 @@ export interface ServerState {
     question: Question | null;
     questionLabel: string;
     nextPhaseHint: 'QUESTION' | 'INTRO' | 'FINAL';
+    remainingMs: number;
+    syncedAt: number;
     roundResult: RoundResult | null;
 }
 
@@ -18,6 +20,8 @@ export function useQuizSocket() {
         question: null,
         questionLabel: '',
         nextPhaseHint: 'QUESTION',
+        remainingMs: 0,
+        syncedAt: Date.now(),
         roundResult: null,
     });
 
@@ -39,6 +43,8 @@ export function useQuizSocket() {
                         question: data.question,
                         questionLabel: data.questionLabel || '',
                         nextPhaseHint: data.nextPhaseHint || 'QUESTION',
+                        remainingMs: data.remainingMs ?? 0,
+                        syncedAt: Date.now(),
                         roundResult: data.roundResult,
                     });
                 }
