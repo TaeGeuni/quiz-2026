@@ -20,6 +20,7 @@ type Question struct {
 	ID            int      `json:"id"`
 	Type          string   `json:"type"` // "BALANCE" 또는 "ZOOM"
 	IsPractice    bool     `json:"isPractice"`
+	Difficulty    string   `json:"difficulty,omitempty"` // "Easy", "Normal", "Hard", "Special"
 	Title         string   `json:"title"`
 	TimeLimit     int      `json:"timeLimit"`
 	Options       []string `json:"options,omitempty"`
@@ -122,7 +123,7 @@ var defaultQuestions = []Question{
 	{
 		ID: 7, Type: "BALANCE", IsPractice: false,
 		Title:     "一番大切な人がG（ゴキブリ）になったら？",
-		Options:   []string{"🙅 捕る", "🙆 かう"},
+		Options:   []string{"🙅 捕る(とる)", "🙆 飼う(かう)"},
 		TimeLimit: 10,
 	},
 	{
@@ -177,6 +178,7 @@ var defaultQuestions = []Question{
 	// === 第2ゲーム：ズーム画像クイズ ===
 	{
 		ID: 16, Type: "ZOOM", IsPractice: true,
+		Difficulty:    "Easy",
 		Title:         "【練習】この動物は何でしょう？",
 		ImageURL:      "/images/cat.jpg",
 		ZoomScale:     4.5,
@@ -185,14 +187,122 @@ var defaultQuestions = []Question{
 		DisplayAnswer: "猫 (고양이 / Cat)",
 		TimeLimit:     15,
 	},
+
+	// --- Easy ---
 	{
 		ID: 17, Type: "ZOOM", IsPractice: false,
-		Title:         "これは何でしょう？（日本語・韓国語・英語OK）",
+		Difficulty:    "Easy",
+		Title:         "このアプリ・ツールは何でしょう？",
+		ImageURL:      "/images/rocketchat.jpg",
+		ZoomScale:     2.2,
+		ZoomOrigin:    "24% 4%",
+		Answers:       []string{"rocket.chat", "rocketchat", "rocket chat", "ロケットチャット", "ろけっとちゃっと", "로켓챗", "로켓 챗"},
+		DisplayAnswer: "Rocket.Chat (ロケットチャット / 로켓챗)",
+		TimeLimit:     15,
+	},
+	{
+		ID: 18, Type: "ZOOM", IsPractice: false,
+		Difficulty:    "Easy",
+		Title:         "この動物は何でしょう？",
+		ImageURL:      "/images/dolphin.jpg",
+		ZoomScale:     2.8,
+		ZoomOrigin:    "71% 17%",
+		Answers:       []string{"イルカ", "いるか", "海豚", "돌고래", "dolphin"},
+		DisplayAnswer: "イルカ (돌고래 / Dolphin)",
+		TimeLimit:     15,
+	},
+	{
+		ID: 19, Type: "ZOOM", IsPractice: false,
+		Difficulty:    "Easy",
+		Title:         "この動物は何でしょう？",
+		ImageURL:      "/images/panda.jpg",
+		ZoomScale:     4.1,
+		ZoomOrigin:    "46% 34%",
+		Answers:       []string{"パンダ", "ぱんだ", "大熊猫", "판다", "팬더", "판다곰", "panda"},
+		DisplayAnswer: "パンダ (판다 / Panda)",
+		TimeLimit:     15,
+	},
+
+	// --- Normal ---
+	{
+		ID: 20, Type: "ZOOM", IsPractice: false,
+		Difficulty:    "Normal",
+		Title:         "この食べ物は何でしょう？",
+		ImageURL:      "/images/chestnut.jpg",
+		ZoomScale:     4.7,
+		ZoomOrigin:    "20% 46%",
+		Answers:       []string{"栗", "くり", "クリ", "焼き栗", "やきぐり", "밤", "군밤", "알밤", "chestnut", "marron"},
+		DisplayAnswer: "栗 (밤 / Chestnut)",
+		TimeLimit:     15,
+	},
+	{
+		ID: 21, Type: "ZOOM", IsPractice: false,
+		Difficulty:    "Normal",
+		Title:         "このお菓子は何でしょう？",
+		ImageURL:      "/images/umaibo.jpg",
+		ZoomScale:     3.5,
+		ZoomOrigin:    "27% 84%",
+		Answers:       []string{"うまい棒", "うまいぼう", "ウマイボウ", "우마이봉", "umaibo"},
+		DisplayAnswer: "うまい棒 (우마이봉 / Umaibo)",
+		TimeLimit:     15,
+	},
+	{
+		ID: 22, Type: "ZOOM", IsPractice: false,
+		Difficulty:    "Normal",
+		Title:         "このキャラクターは何でしょう？",
+		ImageURL:      "/images/atom.jpg",
+		ZoomScale:     2.0,
+		ZoomOrigin:    "27% 30%",
+		Answers:       []string{"アトム", "あとむ", "鉄腕アトム", "てつわんあとむ", "아톰", "우주소년 아톰", "철완 아톰", "atom", "astro boy", "astroboy"},
+		DisplayAnswer: "鉄腕アトム (아톰 / Astro Boy)",
+		TimeLimit:     15,
+	},
+
+	// --- Hard ---
+	{
+		ID: 23, Type: "ZOOM", IsPractice: false,
+		Difficulty:    "Hard",
+		Title:         "このロゴは何でしょう？",
+		ImageURL:      "/images/SCT_logo.jpg",
+		ZoomScale:     5.0,
+		ZoomOrigin:    "0% 34%",
+		Answers:       []string{"sct", "SCT", "산와", "산와컴텍", "三和コムテック", "サンワコムテック", "さんわこむてっく", "sanwa comtec", "Sanwa Comtec", "Sanwa comtec"},
+		DisplayAnswer: "三和コムテック (SCT / 산와컴텍)",
+		TimeLimit:     15,
+	},
+	// {
+	// 	ID: 24, Type: "ZOOM", IsPractice: false,
+	// 	Difficulty:    "Hard",
+	// 	Title:         "この韓国の漢字（旧字体）、日本語では何でしょう？",
+	// 	ImageURL:      "/images/kanji_kr.jpg", // 例: 龜 (日本: 亀)
+	// 	ZoomScale:     5.0,
+	// 	ZoomOrigin:    "50% 50%",
+	// 	Answers:       []string{"龜", "亀", "かめ", "カメ", "거북", "거북이", "turtle", "tortoise"},
+	// 	DisplayAnswer: "龜 / 亀・かめ (거북이 / Turtle)",
+	// 	TimeLimit:     15,
+	// },
+
+	// --- Special ---
+	{
+		ID: 24, Type: "ZOOM", IsPractice: false,
+		Difficulty:    "Special",
+		Title:         "【日本料理】この料理は何でしょう？",
 		ImageURL:      "/images/takoyaki.jpg",
-		ZoomScale:     4.5,
-		ZoomOrigin:    "50% 50%",
+		ZoomScale:     3.2,
+		ZoomOrigin:    "26% 4%",
 		Answers:       []string{"たこ焼き", "たこやき", "タコヤキ", "타코야끼", "타코야키", "takoyaki"},
 		DisplayAnswer: "たこ焼き (타코야끼 / Takoyaki)",
+		TimeLimit:     15,
+	},
+	{
+		ID: 25, Type: "ZOOM", IsPractice: false,
+		Difficulty:    "Special",
+		Title:         "【韓国料理】この料理は何でしょう？",
+		ImageURL:      "/images/bibimbap.avif",
+		ZoomScale:     3.2,
+		ZoomOrigin:    "26% 4%",
+		Answers:       []string{"ビビンバ", "びびんば", "비빔밥", "bibimbap"},
+		DisplayAnswer: "ビビンバ (비빔밥 / Bibimbap)",
 		TimeLimit:     15,
 	},
 }
@@ -273,6 +383,19 @@ func (h *Hub) RemoveClient(conn *websocket.Conn) {
 
 func normalize(s string) string {
 	return strings.ToLower(strings.TrimSpace(s))
+}
+
+func getZoomScoreRange(difficulty string) (int, int) {
+	switch strings.ToLower(strings.TrimSpace(difficulty)) {
+	case "easy":
+		return 100, 150
+	case "normal":
+		return 150, 200
+	case "hard", "special":
+		return 200, 250
+	default:
+		return 100, 150
+	}
 }
 
 func (h *Hub) stopTimerLocked() {
@@ -427,8 +550,9 @@ func (h *Hub) finishQuestionLocked() {
 
 				earned := 0
 				if !q.IsPractice {
+					minPts, maxPts := getZoomScoreRange(q.Difficulty)
 					ratio := (limit - elapsed) / limit
-					earned = 100 + int(math.Round(ratio*100))
+					earned = minPts + int(math.Round(ratio*float64(maxPts-minPts)))
 					p.Score += earned
 				}
 

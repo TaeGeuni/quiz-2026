@@ -43,6 +43,39 @@ export interface RoundResult {
   displayAnswer?: string;
 }
 
+export interface Question {
+  id: number;
+  type: QuestionType;
+  isPractice: boolean;
+  difficulty?: 'Easy' | 'Normal' | 'Hard' | 'Special' | string;
+  title: string;
+  timeLimit: number;
+  options?: string[];
+  imageUrl?: string;
+  zoomScale?: number;
+  zoomOrigin?: string;
+  displayAnswer?: string;
+}
+
+export const DIFFICULTY_STYLES: Record<string, { label: string; className: string }> = {
+  Easy: {
+    label: '⭐ EASY',
+    className: 'bg-emerald-500/20 border-emerald-400 text-emerald-300',
+  },
+  Normal: {
+    label: '⭐⭐ NORMAL',
+    className: 'bg-sky-500/20 border-sky-400 text-sky-300',
+  },
+  Hard: {
+    label: '🔥 HARD',
+    className: 'bg-rose-500/20 border-rose-400 text-rose-300',
+  },
+  Special: {
+    label: '👑 SPECIAL',
+    className: 'bg-gradient-to-r from-amber-500/30 to-fuchsia-500/30 border-amber-400 text-amber-300',
+  },
+};
+
 // 2~6지선다 자동 색상 팔레트
 export const OPTION_COLORS = [
   { btn: 'bg-rose-600/90 border-rose-400', selected: 'bg-rose-600 border-white', bar: 'bg-rose-500', card: 'border-rose-500/50', text: 'text-rose-400', badge: 'bg-rose-500/20 text-rose-200' },

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useQuizSocket } from '../hooks/useQuizSocket';
-import { OPTION_COLORS, type Player } from '../types';
+import { DIFFICULTY_STYLES, OPTION_COLORS, type Player } from '../types';
 
 const AVATARS = ['🦊', '🐻', '🐰', '🦁', '🐼', '🐯', '🐶', '🐱'];
 
@@ -198,7 +198,8 @@ export default function PlayPage() {
                                         <>
                                             <p>• 拡大された写真を見てテキストで回答！</p>
                                             <p>• 日本語・韓国語・英語どれでもOK！</p>
-                                            <p>• <span className="text-amber-400 font-bold">早く正解するほど高得点</span>（最大200pt）！</p>
+                                            <p>• <span className="text-amber-400 font-bold">難易度＆スピードで高得点</span>（最大250pt）！</p>
+                                            <p className="text-xs text-slate-300">Easy: 100〜150 ／ Normal: 150〜200 ／ Hard・Special: 200〜250</p>
                                             <p className="text-xs text-slate-400">※回答を修正すると修正時の時間が適用されます。</p>
                                             <p>• 最初は<span className="text-emerald-400 font-bold">スコアなしの練習問題</span>です。</p>
                                         </>
@@ -240,11 +241,21 @@ export default function PlayPage() {
                             </div>
                         ) : (
                             <form onSubmit={handleSubmitText} className="flex-1 flex flex-col gap-3">
-                                <div className="text-center space-y-1">
-                                    <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${question.isPractice ? 'bg-emerald-500/20 text-emerald-300' : 'text-amber-400'
-                                        }`}>
-                                        {question.isPractice ? '🔰 練習問題（スコアなし）' : `ZOOM QUIZ ・ ${questionLabel}`}
-                                    </span>
+                                <div className="text-center space-y-1.5">
+                                    <div className="flex items-center justify-center gap-2 flex-wrap">
+                                        <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${question.isPractice ? 'bg-emerald-500/20 text-emerald-300' : 'text-amber-400'
+                                            }`}>
+                                            {question.isPractice ? '🔰 練習問題（スコアなし）' : `ZOOM QUIZ ・ ${questionLabel}`}
+                                        </span>
+                                        {question.difficulty && DIFFICULTY_STYLES[question.difficulty] && (
+                                            <span
+                                                className={`text-xs font-black px-2.5 py-0.5 rounded-full border ${DIFFICULTY_STYLES[question.difficulty].className
+                                                    }`}
+                                            >
+                                                {DIFFICULTY_STYLES[question.difficulty].label}
+                                            </span>
+                                        )}
+                                    </div>
                                     <h2 className="text-lg font-black">{question.title}</h2>
                                 </div>
 

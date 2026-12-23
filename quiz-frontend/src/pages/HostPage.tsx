@@ -4,7 +4,7 @@ import confetti from 'canvas-confetti';
 import { Volume2, VolumeX, Play, ArrowRight, Trophy, Users, RotateCcw } from 'lucide-react';
 import { sound } from '../utils/sound';
 import { useQuizSocket } from '../hooks/useQuizSocket';
-import { OPTION_COLORS } from '../types';
+import { DIFFICULTY_STYLES, OPTION_COLORS } from '../types';
 
 export default function HostPage() {
     const { state, send } = useQuizSocket();
@@ -176,8 +176,13 @@ export default function HostPage() {
                                 <>
                                     <p>1️⃣ 超拡大された写真を見て、それが何かをテキストで入力します。</p>
                                     <p>2️⃣ <span className="text-sky-400 font-bold">日本語・韓国語・英語</span> どれで答えてもOK！</p>
-                                    <p>3️⃣ <span className="text-amber-400 font-bold">早く正解するほど高得点（100〜200pt）</span>！<br />
-                                        <span className="text-base text-slate-400">※途中で回答を修正した場合は、修正した時間が適用されます。</span>
+                                    <p>3️⃣ <span className="text-amber-400 font-bold">難易度＆回答スピードで高得点！</span><br />
+                                        <span className="text-base text-slate-300">
+                                            Easy: 100〜150pt ／ Normal: 150〜200pt ／ Hard・Special: 200〜250pt
+                                        </span><br />
+                                        <span className="text-base text-slate-400">
+                                            ※途中で回答を修正した場合は、修正した時間が適用されます。
+                                        </span>
                                     </p>
                                     <p>4️⃣ まずは<span className="text-emerald-400 font-bold">スコアなしの練習問題（1問）</span>からスタートします！</p>
                                 </>
@@ -207,6 +212,18 @@ export default function HostPage() {
                                 {timeLeft}
                             </div>
                         </div>
+
+                        {/* 난이도 배지 (ZOOM 문제에 difficulty가 있을 때만 표시) */}
+                        {question.difficulty && DIFFICULTY_STYLES[question.difficulty] && (
+                            <div>
+                                <span
+                                    className={`inline-block px-5 py-1.5 rounded-full border-2 text-lg font-black tracking-wider shadow ${DIFFICULTY_STYLES[question.difficulty].className
+                                        }`}
+                                >
+                                    {DIFFICULTY_STYLES[question.difficulty].label}
+                                </span>
+                            </div>
+                        )}
 
                         <h1 className="text-4xl md:text-5xl font-black leading-tight">
                             <span className="text-amber-400 mr-3">[{questionLabel}]</span>
